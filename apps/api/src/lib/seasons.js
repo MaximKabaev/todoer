@@ -5,7 +5,7 @@ import { wantsEmail } from './email-preferences.js';
 
 // Seasons: at every boundary (midnight on the 1st, SCORE_TIMEZONE) the finished season's result is
 // frozen in `seasons`: each person's final score, the score they carry into the next season after
-// the soft reset, and the winner (null = tie). Decided once, by the AFK worker right after the last
+// the reset (always SCORE.resetScore), and the winner (null = tie). Decided once, by the AFK worker right after the last
 // day's penalty, then both people are emailed.
 const DAY = 24 * 60 * 60 * 1000;
 const escape = (value) => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);

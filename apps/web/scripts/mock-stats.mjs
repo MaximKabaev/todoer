@@ -1,5 +1,5 @@
 // Mock implementation of seasons (GET /api/score `season`) and GET /api/stats. Dates use UTC.
-// The mock has no AFK worker, GitHub events or soft resets: those numbers are always 0, and the two
+// The mock has no AFK worker, GitHub events or season resets: those numbers are always 0, and the two
 // finished seasons before the current month are fixed sample results so the UI has a history to show.
 import { createHash } from "node:crypto";
 import { deadline, scoreAt } from "./mock-score.mjs";
@@ -81,7 +81,7 @@ const monthStart = (now, offset = 0) => {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + offset, 1);
 };
 const monthName = (start) => new Date(start).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
-const carried = (score) => Math.round(50 + (score - 50) / 2);
+const carried = () => 15; // seasons hard-reset both scores to 15
 
 // Sample finished seasons: [maxim, teammate] final scores, oldest first.
 const SAMPLE = [[71, 64], [58, 77]];

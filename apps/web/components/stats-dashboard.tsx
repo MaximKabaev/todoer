@@ -999,7 +999,7 @@ export function StatsDashboard() {
         )}
       </section>
       <p className={styles.footer}>
-        A new season starts on the 1st. Scores move halfway back to 50; the
+        A new season starts on the 1st. Both scores reset to 15; the
         memories stay.
       </p>
     </div>

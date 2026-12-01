@@ -16,7 +16,7 @@ export const SCORE = {
   quickFactor: 0.25,
   trendDays: 7,
   afkPoints: 5, // taken at the end of each day with open tasks and no completion
-  resetKeep: 0.5, // at a season boundary, keep this share of the distance from the prior score
+  resetScore: 15, // at a season boundary, everyone restarts from exactly this score (a hard reset)
 };
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -104,7 +104,7 @@ const lateDaysAt = (time, deadline) => (time <= deadline ? 0 : Math.ceil((time -
 
 // Fold events [{ time, grade, weight, key }] into a 0-100 integer score. AFK penalty events
 // ({ time, penalty, key }) subtract points directly, floored at 0. Season resets ({ time, reset, key })
-// pull the score part of the way back to the prior and restore the prior's memory; at the same
+// set the score to SCORE.resetScore for everyone and restore the prior's memory; at the same
 // instant they come after everything else (the last day's AFK penalty still counts for the old season).
 export function foldScore(events) {
   let weightSum = SCORE.priorWeight;
@@ -112,7 +112,7 @@ export function foldScore(events) {
   const order = (a, b) => a.time - b.time || (a.reset ? 1 : 0) - (b.reset ? 1 : 0) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
   for (const event of [...events].sort(order)) {
     if (event.reset) {
-      score = SCORE.priorScore + (score - SCORE.priorScore) * SCORE.resetKeep;
+      score = SCORE.resetScore;
       weightSum = SCORE.priorWeight;
       continue;
     }

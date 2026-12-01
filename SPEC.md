@@ -239,7 +239,7 @@ request → 403. Deleting the project revokes its create-only tokens.
   where `tally` counts finished seasons won by each side and `previous` is the season that ended last.
   `SeasonResult = { id, number, name, startsAt, endsAt, winner: "me" | "teammate" | null, me: Final, teammate: Final | null }`,
   `Final = { score, label, carriedOver }`: the score frozen when the season ended, and the score the person
-  started the next season with after the soft reset.
+  started the next season with after the reset (always 15).
 - `GET /api/stats` → the Stats page data, from the caller's point of view, not scoped by project:
   ```
   { generatedAt, timezone, season: Season, seasons: SeasonResult[] (finished, newest first),
@@ -401,10 +401,10 @@ editing a due date is always reflected.
   - The result is **frozen** in `seasons`: each person's score at that moment (including the AFK penalty
     for the last day), and the winner (higher score; equal scores are a tie). Later edits to old tasks
     never change a finished season.
-  - Then a **soft reset**: every score is pulled halfway back to 50 (`score = 50 + (score − 50) / 2`)
-    and the running-average memory drops back to the 5-task prior, so work from the old season still
-    gives a head start while the new season's first tasks move the score noticeably. Like everything else,
-    the reset is part of the derived score (it is replayed at every boundary).
+  - Then a **hard reset**: both scores are set to exactly **15** (`SCORE.resetScore`), whatever they
+    were, and the running-average memory drops back to the 5-task prior, so both people start the new
+    season level and its first tasks move the score noticeably. Like everything else, the reset is part
+    of the derived score (it is replayed at every boundary). Before the first reset the neutral prior is 50.
   - `trend` never reaches back past the start of the current season, so the reset doesn't read as a drop.
   - Both users are emailed "Season results" (winner, final scores, overall tally, new starting scores)
     if they have an email and notifications on. The AFK worker decides seasons right after the day's

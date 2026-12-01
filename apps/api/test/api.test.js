@@ -1238,17 +1238,20 @@ test('AFK penalties fold into the score as direct deductions, floored at 0', () 
   assert.equal(foldScore(Array.from({ length: 20 }, (_, i) => ({ key: `p${i}`, time: i, penalty: 5 }))), 0);
 });
 
-test('season resets pull the score halfway back to 50 and restore the prior memory', () => {
+test('season resets set every score to exactly 15 and restore the prior memory', () => {
   const strong = { key: 'a', time: 1, weight: 10, grade: 100 };
+  const weak = { key: 'a', time: 1, weight: 10, grade: 0 };
   assert.equal(foldScore([strong]), 83);
-  assert.equal(foldScore([strong, { key: 'reset:x', time: 2, reset: true }]), 67);
+  assert.equal(foldScore([strong, { key: 'reset:x', time: 2, reset: true }]), 15);
+  assert.equal(foldScore([weak, { key: 'reset:x', time: 2, reset: true }]), 15);
+  assert.equal(foldScore([{ key: 'reset:x', time: 2, reset: true }]), 15);
   // After the reset one task moves the score as much as on a fresh start (memory back to 5).
-  assert.equal(foldScore([strong, { key: 'reset:x', time: 2, reset: true }, { key: 'b', time: 3, weight: 1, grade: 100 }]), 72);
+  assert.equal(foldScore([strong, { key: 'reset:x', time: 2, reset: true }, { key: 'b', time: 3, weight: 1, grade: 100 }]), 29);
   // At the same instant the reset comes last: the last day's AFK penalty belongs to the old season.
-  assert.equal(foldScore([{ key: 'reset:x', time: 2, reset: true }, { key: 'zzz', time: 2, penalty: 10 }]), 45);
+  assert.equal(foldScore([{ key: 'reset:x', time: 2, reset: true }, { key: 'zzz', time: 2, penalty: 10 }]), 15);
 });
 
-test('seasons: results are frozen at the boundary, scores soft-reset, tally and emails', async () => {
+test('seasons: results are frozen at the boundary, scores reset to 15, tally and emails', async () => {
   const { finalizeSeasons, sendSeasonEmails } = await import('../src/lib/seasons.js');
   const { scoreboard, startOfDay, addDays, addMonths } = await import('../src/lib/score.js');
   const month = `${dateFromToday(0).slice(0, 7)}-01`;
@@ -1275,8 +1278,8 @@ test('seasons: results are frozen at the boundary, scores soft-reset, tally and 
     assert.deepEqual(season.scores, { [first.id]: final, [second.id]: 50 });
     assert.equal(season.winnerId, first.id);
     const carried = season.carried[first.id];
-    assert.ok(Math.abs(carried - (50 + (final - 50) / 2)) <= 1, `carried ${carried} from ${final}`);
-    assert.equal(season.carried[second.id], 50);
+    assert.equal(carried, 15);
+    assert.equal(season.carried[second.id], 15);
     assert.deepEqual(await finalizeSeasons(after(0.02)), []); // decided once
 
     // The live board shows the reset score and the new season; the trend doesn't count the reset as a drop.
@@ -1289,7 +1292,7 @@ test('seasons: results are frozen at the boundary, scores soft-reset, tally and 
     assert.deepEqual(state.season.tally, { me: 1, teammate: 0, ties: 0 });
     assert.equal(state.season.previous.winner, 'me');
     assert.deepEqual(state.season.previous.me, { score: final, label: labelFor(final), carriedOver: carried });
-    assert.deepEqual(state.season.previous.teammate, { score: 50, label: 'Doing okay', carriedOver: 50 });
+    assert.deepEqual(state.season.previous.teammate, { score: 50, label: 'Doing okay', carriedOver: 15 });
     const mirror = await board(secondToken);
     assert.equal(mirror.season.previous.winner, 'teammate');
     assert.deepEqual(mirror.season.tally, { me: 0, teammate: 1, ties: 0 });
@@ -1318,7 +1321,7 @@ test('seasons: results are frozen at the boundary, scores soft-reset, tally and 
     assert.match(theirs.text, /Seasons won: .*Maxim Test 1/);
     assert.match(theirs.text, /Seasons won: .*Teammate Test 0/);
     assert.match(theirs.text, new RegExp(`New season, fresh start: .*Maxim Test ${carried}`));
-    assert.match(theirs.text, /New season, fresh start: .*Teammate Test 50/);
+    assert.match(theirs.text, /New season, fresh start: .*Teammate Test 15/);
     assert.match(theirs.text, /https:\/\/todo\.example\.com\/stats/);
     assert.notEqual(mine.idempotencyKey, theirs.idempotencyKey);
   });
