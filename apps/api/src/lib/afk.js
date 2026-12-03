@@ -1,4 +1,5 @@
 import { pool } from '../db.js';
+import { attachedRepo } from './github.js';
 import { dateFromToday, labelFor, SCORE, scoreSnapshot, scoreTimezone } from './score.js';
 import { notificationsConfigured, sendEmail } from './notifications.js';
 import { wantsEmail } from './email-preferences.js';
@@ -24,7 +25,7 @@ export async function dayActivity(db, userId, day, now = new Date()) {
     cutoff AS (SELECT starts, ends, least(ends, $4::timestamptz) AS until FROM bounds),
     mine AS (SELECT t.* FROM tasks t JOIN task_assignees a ON a.task_id = t.id AND a.user_id = $1 WHERE t.list = 'now'),
     gh AS (SELECT e.* FROM github_events e JOIN users u ON lower(u.github_login) = lower(e.github_login) AND u.id = $1, cutoff
-      WHERE e.at >= cutoff.starts AND e.at < cutoff.ends)
+      WHERE e.at >= cutoff.starts AND e.at < cutoff.ends AND ${attachedRepo('e')})
     SELECT (SELECT ends FROM bounds) AS ends,
       (SELECT count(*)::int FROM mine, cutoff WHERE mine.created_at < cutoff.until AND (NOT mine.done OR mine.done_at >= cutoff.until)) AS open,
       (SELECT count(*)::int FROM mine, cutoff WHERE mine.done AND mine.done_at >= cutoff.starts AND mine.done_at < cutoff.ends) AS completed,

@@ -394,7 +394,10 @@ editing a due date is always reflected.
   one commit (any branch; branch deletions ignored) and merged PRs are stored in `github_events`
   (idempotent per `X-GitHub-Delivery`; bots ignored) with the authenticated sender's login and the
   delivery time. They count for whoever has that login linked (`users.github_login`, set in Settings,
-  matched case-insensitively). Repos are connected by installing the webhook (`deploy/github-webhooks.sh`).
+  matched case-insensitively). Only events from repos attached to a project (`githubRepos`, matched
+  case-insensitively) count, everywhere: AFK activity, stats, streaks and achievements. Events from other repos
+  that send the webhook are still stored but ignored, and attaching or detaching a repo takes effect immediately
+  (already decided AFK days and earned achievements stay as they are). Repos send events once the webhook is installed (`deploy/github-webhooks.sh`).
 - **Seasons**: the competition runs in monthly seasons. Each season is a calendar month in
   `SCORE_TIMEZONE`, and the first one, Season 1, is November 2026 (it carries all earlier history).
   At midnight on the 1st (`SEASONS_START`, default `2026-12-01`, is the first reset) the season ends:

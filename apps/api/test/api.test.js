@@ -1197,10 +1197,15 @@ test('GitHub: link a login in /api/me; signed webhooks record pushes (any branch
   assert.deepEqual(rows, [{ kind: 'merge', github_login: 'Partner-Test', repo: 'o/r', ref: 'main', commits: 3 },
     { kind: 'push', github_login: 'maxim-test', repo: 'o/r', ref: 'feature/x', commits: 2 }]);
 
-  // Today's activity on the scoreboard counts them (login match is case-insensitive).
+  // Only repos attached to a project count: nothing yet, until o/r is attached (repo match is case-insensitive).
   await pool.query('DELETE FROM tasks');
   await create({ title: 'QA gh open', assignees: ['me'] });
+  const repos = await attachRepos([]);
   let state = await board();
+  assert.deepEqual([state.me.activity.commits, state.me.activity.atRisk, state.teammate.activity.merges], [0, true, 0]);
+  await attachRepos(['O/R'], repos);
+  // Today's activity on the scoreboard counts them (login match is case-insensitive).
+  state = await board();
   assert.deepEqual(state.me.activity, { day: dateFromToday(0), completed: 0, commits: 2, merges: 0, active: true, atRisk: false, githubLinked: true });
   assert.equal(state.teammate.activity.merges, 1);
   await pool.query('DELETE FROM github_events');
@@ -1210,8 +1215,16 @@ test('GitHub: link a login in /api/me; signed webhooks record pushes (any branch
   await api('patch', '/api/me').send({ githubLogin: '' }).expect(200);
   assert.equal((await board()).me.activity.githubLinked, false);
   await api('patch', '/api/me', secondToken).send({ githubLogin: null }).expect(200);
-  await pool.query('DELETE FROM tasks');
+  await pool.query('DELETE FROM tasks'); await pool.query('DELETE FROM projects WHERE id = $1', [repos]);
 });
+
+// Attach exactly these GitHub repos to a QA project (created on first use); returns its id. Detaches
+// every other project's repos so earlier tests can't connect a repo by accident.
+async function attachRepos(githubRepos, id = null) {
+  await pool.query("UPDATE projects SET github_repos = '{}'");
+  if (id) { await pool.query('UPDATE projects SET github_repos = $2 WHERE id = $1', [id, githubRepos]); return id; }
+  return (await api('post', '/api/projects').send({ name: 'QA connected repos', githubRepos }).expect(201)).body.project.id;
+}
 
 test('AFK: a day with GitHub commits but no completed task is not penalized', async () => {
   const { applyAfkPenalties } = await import('../src/lib/afk.js');
@@ -1221,15 +1234,18 @@ test('AFK: a day with GitHub commits but no completed task is not penalized', as
   await applyAfkPenalties(new Date(T0 - 2 * DAY)); // baseline: day -3, so days -2 and -1 are judged
   const task = await create({ title: 'QA afk gh', assignees: ['me'], dueDate: dateFromToday(30) });
   await backdate(task.id, 5);
-  // Pushed on the day two days ago (noon of that day); nothing yesterday.
+  const repos = await attachRepos(['o/r']);
+  // Pushed on the day two days ago (noon of that day) and yesterday, but yesterday's repo isn't attached.
   await pool.query(`INSERT INTO github_events (delivery_id, kind, github_login, repo, commits, at)
-    VALUES ('d1', 'push', 'maxim-test', 'o/r', 1, (($1::date)::timestamp + interval '12 hours') AT TIME ZONE 'UTC')`, [dateFromToday(-2)]);
+    VALUES ('d1', 'push', 'maxim-test', 'o/r', 1, (($1::date)::timestamp + interval '12 hours') AT TIME ZONE 'UTC'),
+      ('d2', 'push', 'maxim-test', 'o/elsewhere', 3, (($2::date)::timestamp + interval '12 hours') AT TIME ZONE 'UTC')`, [dateFromToday(-2), dateFromToday(-1)]);
   const applied = await applyAfkPenalties(new Date(T0));
   assert.deepEqual(applied.map((entry) => [entry.userId, entry.day]), [[first.id, dateFromToday(-1)]]);
   const { rows } = await pool.query("SELECT points FROM afk_days WHERE user_id = $1 AND day = $2::date", [first.id, dateFromToday(-2)]);
   assert.deepEqual(rows, [{ points: 0 }]);
   await api('patch', '/api/me').send({ githubLogin: null }).expect(200);
   await pool.query('DELETE FROM afk_days'); await pool.query('DELETE FROM github_events'); await pool.query('DELETE FROM tasks');
+  await pool.query('DELETE FROM projects WHERE id = $1', [repos]);
 });
 
 test('AFK penalties fold into the score as direct deductions, floored at 0', () => {
@@ -1342,7 +1358,9 @@ test('stats: score history, head-to-head totals, streaks, records and activity',
   await pool.query(`UPDATE tasks SET created_at = now() - interval '3 days', done = true, done_at = now() - interval '1 day' WHERE id = $1`, [a.id]);
   await pool.query(`UPDATE tasks SET created_at = now() - interval '5 days' WHERE id = $1`, [b.id]);
   await patch(b.id, { done: true });
-  await pool.query(`INSERT INTO github_events (delivery_id, kind, github_login, repo, commits, at) VALUES ('s1', 'push', 'maxim-test', 'o/r', 4, now())`);
+  const repos = await attachRepos(['o/r']);
+  await pool.query(`INSERT INTO github_events (delivery_id, kind, github_login, repo, commits, at)
+    VALUES ('s1', 'push', 'maxim-test', 'o/r', 4, now()), ('s2', 'push', 'maxim-test', 'o/elsewhere', 9, now())`); // unattached: ignored
   await pool.query(`INSERT INTO afk_days (user_id, day, points, applied_at) VALUES ($1, $2::date, 5, now() - interval '2 days')`, [second.id, dateFromToday(-3)]);
 
   const { body } = await api('get', '/api/stats').expect(200);
@@ -1386,6 +1404,7 @@ test('stats: score history, head-to-head totals, streaks, records and activity',
   assert.deepEqual(mirror.history.map((h) => [h.me, h.teammate]), body.history.map((h) => [h.teammate, h.me]));
   await api('patch', '/api/me').send({ githubLogin: null }).expect(200);
   await pool.query('DELETE FROM github_events'); await pool.query('DELETE FROM afk_days'); await pool.query('DELETE FROM tasks');
+  await pool.query('DELETE FROM projects WHERE id = $1', [repos]);
 });
 
 test('achievements: derived milestones, streaks, punctuality, seasons and progress', async () => {

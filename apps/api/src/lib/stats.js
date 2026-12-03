@@ -1,3 +1,4 @@
+import { attachedRepo } from './github.js';
 import { addDays, dateFromToday, labelFor, loadScoreRows, localParts, scoreFor, scoreTimezone, startOfDay } from './score.js';
 import { seasonView } from './seasons.js';
 import { achievementsView } from './achievements.js';
@@ -35,7 +36,8 @@ async function personStats(db, { person, other, index, rows, history, season, to
   const penalties = rows.filter((row) => row.userId === person.id && row.kind === 'afk' && row.at <= now);
   const { rows: github } = await db.query(`SELECT to_char((e.at AT TIME ZONE $2)::date, 'YYYY-MM-DD') AS day,
       coalesce(sum(e.commits) FILTER (WHERE e.kind = 'push'), 0)::int AS commits, (count(*) FILTER (WHERE e.kind = 'merge'))::int AS merges
-    FROM github_events e JOIN users u ON lower(u.github_login) = lower(e.github_login) AND u.id = $1 GROUP BY 1`, [person.id, scoreTimezone()]);
+    FROM github_events e JOIN users u ON lower(u.github_login) = lower(e.github_login) AND u.id = $1
+    WHERE ${attachedRepo('e')} GROUP BY 1`, [person.id, scoreTimezone()]);
   const { rows: [counts] } = await db.query(`SELECT
       (SELECT count(*)::int FROM tasks WHERE created_by = $1 AND reported_by IS NULL) AS created,
       (SELECT count(*)::int FROM tasks t WHERE t.created_by = $1 AND t.reported_by IS NULL AND $2::uuid IS NOT NULL

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { pool } from '../db.js';
+import { attachedRepo } from './github.js';
 import { addDays, dateFromToday, loadScoreRows, localParts, scoreFor, startOfDay } from './score.js';
 import { notificationsConfigured, sendEmail } from './notifications.js';
 import { wantsEmail } from './email-preferences.js';
@@ -392,7 +393,7 @@ export async function deriveAchievements(db, now = new Date(), rows = null) {
     rows ?? loadScoreRows(db),
     db.query('SELECT id, birthday, created_at AS "createdAt" FROM users ORDER BY created_at, id'),
     db.query(`SELECT u.id AS "userId", e.kind, e.commits, e.repo, e.ref, e.at FROM github_events e
-      JOIN users u ON lower(u.github_login) = lower(e.github_login) ORDER BY e.at`),
+      JOIN users u ON lower(u.github_login) = lower(e.github_login) WHERE ${attachedRepo('e')} ORDER BY e.at`),
     db.query('SELECT id, number, starts_at AS "startsAt", ends_at AS "endsAt", winner_id AS "winnerId" FROM seasons ORDER BY ends_at'),
     db.query('SELECT id, left_later_at AS at FROM tasks WHERE left_later_at IS NOT NULL'),
   ]);

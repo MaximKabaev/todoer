@@ -4,9 +4,16 @@ import { pool } from '../db.js';
 // GitHub webhook receiver. Each connected repo has a webhook (push + pull_request events, JSON,
 // secret GITHUB_WEBHOOK_SECRET) pointing at POST /api/github/webhook. Pushes to any branch and
 // merged pull requests are recorded and credited to the authenticated sender's GitHub login.
+// Events are stored for any repo that sends them, but only repos attached to a project
+// (projects.github_repos) count: see attachedRepo.
 
 export const githubLoginPattern = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
 export const githubConfigured = () => Boolean(process.env.GITHUB_WEBHOOK_SECRET);
+
+// SQL condition: the github_events row aliased `alias` is from a repo attached to some project
+// (case-insensitive). Applied when reading, so attaching or detaching a repo takes effect at once.
+export const attachedRepo = (alias = 'e') => `EXISTS (SELECT 1 FROM projects p, unnest(p.github_repos) AS r(repo)
+  WHERE lower(r.repo) = lower(${alias}.repo))`;
 
 export function validSignature(secret, rawBody, header) {
   if (!secret || !rawBody || typeof header !== 'string' || !header.startsWith('sha256=')) return false;

@@ -264,7 +264,7 @@ export function Settings({
           <span className="agent-icon"><Github size={19} aria-hidden="true" /></span>
           <div>
             <h3 id="github-heading">GitHub</h3>
-            <p id="github-help">Commits and merged PRs on any branch of connected repos count as activity for the daily AFK check.</p>
+            <p id="github-help">Commits and merged PRs on any branch of repos attached to a project count as activity for the daily AFK check.</p>
           </div>
         </div>
         <form className="settings-form" onSubmit={(e) => { e.preventDefault(); void saveGithub(github); }}>
