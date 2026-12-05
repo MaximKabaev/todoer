@@ -1,6 +1,6 @@
 "use client";
 import { forwardRef, useRef, useState } from "react";
-import { ArrowUp, Plus } from "lucide-react";
+import { ArrowUp, CornerDownLeft, Plus } from "lucide-react";
 import type { TaskInput, User } from "@/lib/api";
 import { parseQuickSyntax } from "@/lib/quick-syntax";
 export const Composer = forwardRef<
@@ -110,7 +110,7 @@ export const Composer = forwardRef<
             <ArrowUp size={18} />
           </button>
         ) : (
-          <kbd className="composer-shortcut">↵</kbd>
+          <kbd className="composer-shortcut"><CornerDownLeft size={13} /></kbd>
         )}
       </form>
     </div>
